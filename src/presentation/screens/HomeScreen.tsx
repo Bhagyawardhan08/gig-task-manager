@@ -1,17 +1,25 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  ScrollView,
   StyleSheet,
+  Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
-import { Chip, FAB, IconButton, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
-import { colors, radius, spacing } from '../../core/theme';
-import { PriorityFilter, StatusFilter, Task } from '../../domain/types';
+import { spacing } from '../../core/theme';
+import { SortOption, Task } from '../../domain/types';
+import { FilterModal } from '../components/FilterModal';
+import { HomeHeader } from '../components/HomeHeader';
+import { SORT_LABELS, SortModal } from '../components/SortModal';
 import { TaskCard } from '../components/TaskCard';
+import { TaskToolbar } from '../components/TaskToolbar';
+import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 import { signOutUser } from '../store/authSlice';
 import { AppDispatch, RootState } from '../store/store';
 import {
@@ -29,207 +37,176 @@ export const HomeScreen = ({ navigation }: any) => {
   const { items, loading, statusFilter, priorityFilter } = useSelector(
     (state: RootState) => state.tasks
   );
+  const { colors } = useTheme();
+  const { showToast } = useToast();
+
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [filterVisible, setFilterVisible] = useState(false);
+  const [sortVisible, setSortVisible] = useState(false);
 
   useEffect(() => {
-    if (user?.uid) {
-      dispatch(loadTasks(user.uid));
-    }
-  }, [user?.uid, dispatch]);
+    if (user?.uid) dispatch(loadTasks(user.uid));
+  }, [dispatch, user?.uid]);
 
-  const filteredTasks = useMemo(() => {
-    return items.filter((task) => {
+  const filteredAndSortedTasks = useMemo(() => {
+    const filtered = items.filter((task) => {
       const matchesStatus =
         statusFilter === 'all'
           ? true
           : statusFilter === 'completed'
           ? task.isCompleted
           : !task.isCompleted;
-
       const matchesPriority =
         priorityFilter === 'all' ? true : task.priority === priorityFilter;
-
       return matchesStatus && matchesPriority;
     });
-  }, [items, statusFilter, priorityFilter]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      if (sortBy === 'az') return a.title.localeCompare(b.title);
+      return b.title.localeCompare(a.title);
+    });
+  }, [items, statusFilter, priorityFilter, sortBy]);
 
   const completedCount = items.filter((t) => t.isCompleted).length;
+  const hasActiveFilter = statusFilter !== 'all' || priorityFilter !== 'all';
 
-  const handleToggleComplete = (task: Task) => {
-    dispatch(editTask({ taskId: task.id, updates: { isCompleted: !task.isCompleted } }));
+  const handleToggleComplete = async (task: Task) => {
+    try {
+      await dispatch(editTask({ taskId: task.id, updates: { isCompleted: !task.isCompleted } })).unwrap();
+      showToast(!task.isCompleted ? 'Task completed!' : 'Task pending.', 'success');
+    } catch {
+      showToast('Could not update task.', 'error');
+    }
   };
 
   const handleDelete = (taskId: string) => {
     Alert.alert('Delete Task', 'Are you sure you want to delete this task?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => dispatch(removeTask(taskId)) },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await dispatch(removeTask(taskId)).unwrap();
+            showToast('Task deleted.', 'info');
+          } catch {
+            showToast('Could not delete task.', 'error');
+          }
+        },
+      },
     ]);
   };
 
   const handleLogout = () => {
     dispatch(clearTasks());
     dispatch(signOutUser());
+    showToast('Logged out successfully.', 'info');
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Hi, {user?.displayName || 'Worker'}</Text>
-          <Text style={styles.stats}>
-            {completedCount} of {items.length} tasks completed
-          </Text>
-        </View>
-        <IconButton icon="logout" iconColor={colors.textPrimary} onPress={handleLogout} />
-      </View>
-
-      <View style={styles.filtersContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {(['all', 'incomplete', 'completed'] as StatusFilter[]).map((status) => (
-            <Chip
-              key={status}
-              selected={statusFilter === status}
-              onPress={() => dispatch(setStatusFilter(status))}
-              style={[styles.chip, statusFilter === status && styles.chipSelected]}
-              textStyle={[styles.chipText, statusFilter === status && styles.chipTextSelected]}
-            >
-              {status === 'all' ? 'All' : status === 'incomplete' ? 'Pending' : 'Done'}
-            </Chip>
-          ))}
-          {(['high', 'medium', 'low'] as PriorityFilter[]).map((priority) => (
-            <Chip
-              key={priority}
-              selected={priorityFilter === priority}
-              onPress={() =>
-                dispatch(setPriorityFilter(priorityFilter === priority ? 'all' : priority))
-              }
-              style={[styles.chip, priorityFilter === priority && styles.chipSelected]}
-              textStyle={[styles.chipText, priorityFilter === priority && styles.chipTextSelected]}
-            >
-              {priority.charAt(0).toUpperCase() + priority.slice(1)}
-            </Chip>
-          ))}
-        </ScrollView>
-      </View>
-
-      {loading && items.length === 0 ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : (
-        <FlatList
-          data={filteredTasks}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <TaskCard
-              task={item}
-              onToggleComplete={handleToggleComplete}
-              onEdit={(task) => navigation.navigate('TaskForm', { task })}
-              onDelete={handleDelete}
-            />
-          )}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No tasks found</Text>
-              <Text style={styles.emptySubtitle}>
-                Tap the + button below to add your first task.
-              </Text>
-            </View>
-          }
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface }]} edges={['top']}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <HomeHeader
+          displayName={user?.displayName}
+          completedCount={completedCount}
+          totalCount={items.length}
+          onLogout={handleLogout}
         />
-      )}
 
-      <FAB
-        icon="plus"
-        style={styles.fab}
-        color="#FFFFFF"
-        onPress={() => navigation.navigate('TaskForm')}
-      />
-    </View>
+        <TaskToolbar
+          taskCount={filteredAndSortedTasks.length}
+          sortLabel={SORT_LABELS[sortBy]}
+          hasActiveFilter={hasActiveFilter}
+          onOpenFilter={() => setFilterVisible(true)}
+          onOpenSort={() => setSortVisible(true)}
+        />
+
+        {loading && items.length === 0 ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : (
+          <FlatList
+            data={filteredAndSortedTasks}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
+              <TaskCard
+                task={item}
+                onToggleComplete={handleToggleComplete}
+                onEdit={(task) => navigation.navigate('TaskForm', { task })}
+                onDelete={handleDelete}
+              />
+            )}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Ionicons name="clipboard-outline" size={48} color={colors.textSecondary} />
+                <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No tasks found</Text>
+                <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+                  {hasActiveFilter
+                    ? 'Try resetting your filters to see all tasks.'
+                    : 'Tap the + button below to add your first task.'}
+                </Text>
+              </View>
+            }
+          />
+        )}
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+          onPress={() => navigation.navigate('TaskForm')}
+        >
+          <Ionicons name="add" size={28} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        <FilterModal
+          visible={filterVisible}
+          statusFilter={statusFilter}
+          priorityFilter={priorityFilter}
+          onSelectStatus={(s) => dispatch(setStatusFilter(s))}
+          onSelectPriority={(p) => dispatch(setPriorityFilter(p))}
+          onReset={() => {
+            dispatch(setStatusFilter('all'));
+            dispatch(setPriorityFilter('all'));
+          }}
+          onClose={() => setFilterVisible(false)}
+        />
+
+        <SortModal
+          visible={sortVisible}
+          sortBy={sortBy}
+          onSelectSort={setSortBy}
+          onClose={() => setSortVisible(false)}
+        />
+      </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl + 16,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  greeting: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  stats: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  filtersContainer: {
-    paddingVertical: spacing.sm + 2,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  chipRow: {
-    paddingHorizontal: spacing.lg,
-    gap: 8,
-  },
-  chip: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: radius.pill,
-  },
-  chipSelected: {
-    backgroundColor: colors.primaryLight,
-  },
-  chipText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  chipTextSelected: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  listContent: {
-    padding: spacing.lg,
-    paddingBottom: 96,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyBox: {
-    alignItems: 'center',
-    marginTop: 80,
-    paddingHorizontal: spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 6,
-  },
+  safe: { flex: 1 },
+  container: { flex: 1 },
+  listContent: { padding: spacing.lg, paddingBottom: 96 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyBox: { alignItems: 'center', marginTop: 80, paddingHorizontal: spacing.xl },
+  emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 12 },
+  emptySubtitle: { fontSize: 14, textAlign: 'center', marginTop: 6 },
   fab: {
     position: 'absolute',
     right: spacing.lg,
     bottom: spacing.xl,
-    backgroundColor: colors.primary,
+    width: 56,
+    height: 56,
     borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
 });

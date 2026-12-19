@@ -1,16 +1,26 @@
 import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
-import { colors, priorityColors, radius, spacing } from '../../core/theme';
+import { radius, spacing } from '../../core/theme';
 import { Priority, Task } from '../../domain/types';
 import { AppDispatch, RootState } from '../store/store';
 import { addTask, editTask } from '../store/tasksSlice';
+import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 
 export const TaskFormScreen = ({ navigation, route }: any) => {
   const existingTask: Task | undefined = route.params?.task;
-
   const [title, setTitle] = useState(existingTask?.title || '');
   const [description, setDescription] = useState(existingTask?.description || '');
   const [priority, setPriority] = useState<Priority>(existingTask?.priority || 'medium');
@@ -19,20 +29,19 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
   );
   const [showPicker, setShowPicker] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
 
   const dispatch = useDispatch<AppDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
+  const { colors, priorityColors } = useTheme();
+  const { showToast } = useToast();
 
   const handleSave = async () => {
     if (!title.trim()) {
-      setError('Task title is required.');
+      showToast('Task title is required.', 'error');
       return;
     }
 
-    setError('');
     setSaving(true);
-
     try {
       if (existingTask) {
         await dispatch(
@@ -46,6 +55,7 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
             },
           })
         ).unwrap();
+        showToast('Task updated!', 'success');
       } else if (user?.uid) {
         await dispatch(
           addTask({
@@ -56,40 +66,51 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
             dueDate: dueDate.toISOString(),
           })
         ).unwrap();
+        showToast('Task created!', 'success');
       }
       navigation.goBack();
     } catch (err: any) {
-      setError(typeof err === 'string' ? err : 'Could not save task.');
+      showToast(typeof err === 'string' ? err : 'Could not save task.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={[styles.label, { color: colors.textPrimary }]}>Task Title</Text>
       <TextInput
-        label="Task Title"
         value={title}
         onChangeText={setTitle}
-        mode="outlined"
-        style={styles.input}
-        outlineColor={colors.border}
-        activeOutlineColor={colors.primary}
+        placeholder="e.g., Deliver order at Baner"
+        placeholderTextColor={colors.textSecondary}
+        style={[
+          styles.input,
+          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary },
+        ]}
       />
 
+      <Text style={[styles.label, { color: colors.textPrimary }]}>Description (optional)</Text>
       <TextInput
-        label="Description (optional)"
         value={description}
         onChangeText={setDescription}
-        mode="outlined"
+        placeholder="Add any notes or details..."
+        placeholderTextColor={colors.textSecondary}
         multiline
         numberOfLines={3}
-        style={styles.input}
-        outlineColor={colors.border}
-        activeOutlineColor={colors.primary}
+        textAlignVertical="top"
+        style={[
+          styles.input,
+          styles.textArea,
+          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary },
+        ]}
       />
 
-      <Text style={styles.label}>Priority</Text>
+      <Text style={[styles.label, { color: colors.textPrimary }]}>Priority</Text>
       <View style={styles.priorityRow}>
         {(['low', 'medium', 'high'] as Priority[]).map((level) => {
           const pStyle = priorityColors[level];
@@ -98,12 +119,21 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
             <TouchableOpacity
               key={level}
               onPress={() => setPriority(level)}
+              activeOpacity={0.75}
               style={[
                 styles.priorityBtn,
-                isActive && { backgroundColor: pStyle.bg, borderColor: pStyle.text },
+                {
+                  backgroundColor: isActive ? pStyle.bg : colors.surface,
+                  borderColor: isActive ? pStyle.text : colors.border,
+                },
               ]}
             >
-              <Text style={[styles.priorityText, isActive && { color: pStyle.text }]}>
+              <Text
+                style={[
+                  styles.priorityText,
+                  { color: isActive ? pStyle.text : colors.textSecondary },
+                ]}
+              >
                 {pStyle.label}
               </Text>
             </TouchableOpacity>
@@ -111,9 +141,17 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
         })}
       </View>
 
-      <Text style={styles.label}>Due Date</Text>
-      <TouchableOpacity style={styles.dateBox} onPress={() => setShowPicker(true)}>
-        <Text style={styles.dateText}>
+      <Text style={[styles.label, { color: colors.textPrimary }]}>Due Date</Text>
+      <TouchableOpacity
+        style={[
+          styles.dateBox,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+        onPress={() => setShowPicker(true)}
+        activeOpacity={0.75}
+      >
+        <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+        <Text style={[styles.dateText, { color: colors.textPrimary }]}>
           {dueDate.toLocaleDateString('en-IN', {
             weekday: 'short',
             day: 'numeric',
@@ -135,40 +173,42 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
         />
       )}
 
-      {!!error && <Text style={styles.errorText}>{error}</Text>}
-
-      <Button
-        mode="contained"
+      <TouchableOpacity
         onPress={handleSave}
-        loading={saving}
         disabled={saving}
-        style={styles.saveBtn}
-        contentStyle={styles.saveBtnContent}
+        activeOpacity={0.85}
+        style={[
+          styles.saveBtn,
+          { backgroundColor: colors.primary },
+          saving && styles.disabled,
+        ]}
       >
-        {existingTask ? 'Update Task' : 'Create Task'}
-      </Button>
+        {saving ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.saveBtnText}>
+            {existingTask ? 'Update Task' : 'Create Task'}
+          </Text>
+        )}
+      </TouchableOpacity>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: spacing.lg,
-  },
+  container: { flex: 1 },
+  content: { padding: spacing.lg },
+  label: { fontSize: 14, fontWeight: '600', marginBottom: 6, marginTop: spacing.xs },
   input: {
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    fontSize: 15,
     marginBottom: spacing.md,
-    backgroundColor: colors.surface,
   },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-    marginTop: spacing.xs,
+  textArea: {
+    minHeight: 92,
   },
   priorityRow: {
     flexDirection: 'row',
@@ -177,42 +217,28 @@ const styles = StyleSheet.create({
   },
   priorityBtn: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
     alignItems: 'center',
   },
-  priorityText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
+  priorityText: { fontSize: 14, fontWeight: '600' },
   dateBox: {
-    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.sm,
     padding: spacing.md,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
-  dateText: {
-    fontSize: 15,
-    color: colors.textPrimary,
-    fontWeight: '500',
-  },
-  errorText: {
-    color: colors.error,
-    fontSize: 13,
-    marginBottom: spacing.sm,
-  },
+  dateText: { fontSize: 15, fontWeight: '500' },
   saveBtn: {
-    backgroundColor: colors.primary,
     borderRadius: radius.sm,
-    marginTop: spacing.sm,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  saveBtnContent: {
-    paddingVertical: 6,
-  },
+  disabled: { opacity: 0.7 },
+  saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });

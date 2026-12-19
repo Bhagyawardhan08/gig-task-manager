@@ -1,13 +1,14 @@
 export type Priority = 'low' | 'medium' | 'high';
 export type StatusFilter = 'all' | 'completed' | 'incomplete';
 export type PriorityFilter = 'all' | Priority;
+export type SortOption = 'newest' | 'oldest' | 'az' | 'za';
 
 export interface Task {
   id: string;
   userId: string;
   title: string;
   description: string;
-  dueDate: string; 
+  dueDate: string;
   priority: Priority;
   isCompleted: boolean;
   createdAt: string;

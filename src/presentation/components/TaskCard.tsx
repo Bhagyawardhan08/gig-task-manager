@@ -1,8 +1,9 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { IconButton, Text } from 'react-native-paper';
-import { colors, priorityColors, radius, spacing } from '../../core/theme';
-import { Task } from '../../domain/types';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { radius, spacing } from '../../core/theme';
+import { Priority, Task } from '../../domain/types';
+import { useTheme } from '../context/ThemeContext';
 
 interface TaskCardProps {
   task: Task;
@@ -11,13 +12,22 @@ interface TaskCardProps {
   onDelete: (taskId: string) => void;
 }
 
+const PRIORITY_ICONS: Record<Priority, keyof typeof Ionicons.glyphMap> = {
+  high: 'flame',
+  medium: 'remove-circle',
+  low: 'arrow-down-circle',
+};
+
 export const TaskCard: React.FC<TaskCardProps> = ({
   task,
   onToggleComplete,
   onEdit,
   onDelete,
 }) => {
+  const { colors, priorityColors } = useTheme();
   const pStyle = priorityColors[task.priority];
+  const pIcon = PRIORITY_ICONS[task.priority];
+
   const formattedDate = new Date(task.dueDate).toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
@@ -25,33 +35,67 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   });
 
   return (
-    <View style={[styles.card, task.isCompleted && styles.completedCard]}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: task.isCompleted ? colors.surfaceMuted : colors.surface,
+          borderColor: colors.border,
+      
+        },
+      ]}
+    >
       <TouchableOpacity
         style={styles.checkboxArea}
         onPress={() => onToggleComplete(task)}
         activeOpacity={0.7}
       >
-        <View style={[styles.checkbox, task.isCompleted && styles.checkboxChecked]}>
-          {task.isCompleted && <Text style={styles.checkmark}>✓</Text>}
+        <View
+          style={[
+            styles.checkbox,
+            {
+              borderColor: task.isCompleted ? colors.success : colors.border,
+              backgroundColor: task.isCompleted ? colors.success : 'transparent',
+            },
+          ]}
+        >
+          {task.isCompleted && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
         </View>
       </TouchableOpacity>
 
       <View style={styles.content}>
         <View style={styles.topRow}>
           <Text
-            style={[styles.title, task.isCompleted && styles.completedText]}
+            style={[
+              styles.title,
+              { color: task.isCompleted ? colors.textSecondary : colors.textPrimary },
+              task.isCompleted && styles.completedText,
+            ]}
             numberOfLines={1}
           >
             {task.title}
           </Text>
-          <View style={[styles.badge, { backgroundColor: pStyle.bg }]}>
-            <Text style={[styles.badgeText, { color: pStyle.text }]}>{pStyle.label}</Text>
-          </View>
+
+          {task.isCompleted ? (
+            <View style={[styles.badge, { backgroundColor: colors.successLight }]}>
+              <Ionicons name="checkmark-circle" size={12} color={colors.success} />
+              <Text style={[styles.badgeText, { color: colors.success }]}>Done</Text>
+            </View>
+          ) : (
+            <View style={[styles.badge, { backgroundColor: pStyle.bg }]}>
+              <Ionicons name={pIcon} size={12} color={pStyle.text} />
+              <Text style={[styles.badgeText, { color: pStyle.text }]}>{pStyle.label}</Text>
+            </View>
+          )}
         </View>
 
         {!!task.description && (
           <Text
-            style={[styles.description, task.isCompleted && styles.completedText]}
+            style={[
+              styles.description,
+              { color: colors.textSecondary },
+              task.isCompleted && styles.completedText,
+            ]}
             numberOfLines={2}
           >
             {task.description}
@@ -59,22 +103,28 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         )}
 
         <View style={styles.bottomRow}>
-          <Text style={styles.dateText}>Due: {formattedDate}</Text>
+          <View style={styles.dateRow}>
+            <Ionicons name="calendar-outline" size={13} color={colors.textSecondary} />
+            <Text style={[styles.dateText, { color: colors.textSecondary }]}>
+              {formattedDate}
+            </Text>
+          </View>
+
           <View style={styles.actions}>
-            <IconButton
-              icon="pencil-outline"
-              size={18}
-              iconColor={colors.textSecondary}
+            <TouchableOpacity
               onPress={() => onEdit(task)}
-              style={styles.iconBtn}
-            />
-            <IconButton
-              icon="trash-can-outline"
-              size={18}
-              iconColor={colors.error}
+              style={[styles.iconBtn, { backgroundColor: colors.surfaceMuted }]}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="create-outline" size={16} color={colors.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => onDelete(task.id)}
-              style={styles.iconBtn}
-            />
+              style={[styles.iconBtn, { backgroundColor: colors.errorLight }]}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="trash-outline" size={16} color={colors.error} />
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -85,38 +135,23 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.sm + 4,
     borderWidth: 1,
-    borderColor: colors.border,
-  },
-  completedCard: {
-    opacity: 0.72,
-    backgroundColor: '#F1F5F9',
+    //borderLeftWidth: 4,
   },
   checkboxArea: {
     paddingRight: spacing.md,
-    justifyContent: 'flex-start',
-    paddingTop: 2,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxChecked: {
-    backgroundColor: colors.primary,
-  },
-  checkmark: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     flex: 1,
@@ -131,45 +166,52 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: colors.textPrimary,
   },
   description: {
     fontSize: 13,
-    color: colors.textSecondary,
     marginTop: 4,
     lineHeight: 18,
   },
   completedText: {
     textDecorationLine: 'line-through',
-    color: colors.textSecondary,
   },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   bottomRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 10,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   dateText: {
     fontSize: 12,
-    color: colors.textSecondary,
     fontWeight: '500',
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   iconBtn: {
-    margin: 0,
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
