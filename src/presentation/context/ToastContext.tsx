@@ -1,64 +1,113 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from './ThemeContext';
-import { radius, spacing } from '../../core/theme';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { ms, scale, wp } from '../../core/responsive';
+import { brandGradient, radius, spacing } from '../../core/theme';
 
-type ToastType = 'success' | 'error' | 'info';
+export type ToastType = 'success' | 'error' | 'info';
 
-interface ToastContextType {
+interface ToastContextValue {
   showToast: (message: string, type?: ToastType) => void;
 }
 
-const ToastContext = createContext<ToastContextType>({
-  showToast: () => {},
-});
+const ToastContext = createContext<ToastContextValue | null>(null);
+
+const DURATION = 2600;
+
+const GRADIENTS = {
+  success: brandGradient,
+  info: brandGradient,
+  error: ['#EF4444', '#EC4899'] as const,
+};
+
+const ICONS: Record<ToastType, keyof typeof Ionicons.glyphMap> = {
+  success: 'checkmark-circle',
+  info: 'information-circle',
+  error: 'alert-circle',
+};
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { colors } = useTheme();
-  const [message, setMessage] = useState('');
-  const [type, setType] = useState<ToastType>('info');
-  const [visible, setVisible] = useState(false);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const insets = useContext(SafeAreaInsetsContext);
+  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+  const progress = useRef(new Animated.Value(0)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sits above the FAB / bottom area on every screen.
+  const bottom =
+    (insets?.bottom ?? (Platform.OS === 'ios' ? 34 : 16)) + scale(90);
+
+  const hide = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: 200,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setToast(null);
+    });
+  }, [progress]);
 
   const showToast = useCallback(
-    (msg: string, toastType: ToastType = 'info') => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      setMessage(msg);
-      setType(toastType);
-      setVisible(true);
-
-      Animated.timing(opacity, {
+    (message: string, type: ToastType = 'info') => {
+      if (timer.current) clearTimeout(timer.current);
+      progress.stopAnimation();
+      progress.setValue(0);
+      setToast({ message, type });
+      Animated.timing(progress, {
         toValue: 1,
-        duration: 200,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
-
-      timeoutRef.current = setTimeout(() => {
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }).start(() => setVisible(false));
-      }, 2800);
+      timer.current = setTimeout(hide, DURATION);
     },
-    [opacity]
+    [hide, progress]
   );
 
-  const bgColor =
-    type === 'success'
-      ? colors.success
-      : type === 'error'
-      ? colors.error
-      : colors.primary;
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
+
+  const value = useMemo(() => ({ showToast }), [showToast]);
+
+  const type = toast?.type ?? 'info';
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [scale(80), 0] });
 
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={value}>
       {children}
-      {visible && (
-        <View style={styles.overlay} pointerEvents="none">
-          <Animated.View style={[styles.toast, { backgroundColor: bgColor, opacity }]}>
-            <Text style={styles.text}>{message}</Text>
+      {toast && (
+        <View pointerEvents="box-none" style={[styles.layer, { bottom }]}>
+          <Animated.View style={{ opacity: progress, transform: [{ translateY }] }}>
+            <Pressable onPress={hide} style={styles.shadow}>
+              <LinearGradient
+                colors={GRADIENTS[type]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.toast}
+              >
+                <View style={styles.iconWrap}>
+                  <Ionicons name={ICONS[type]} size={ms(18)} color="#FFFFFF" />
+                </View>
+                <Text style={styles.message} numberOfLines={3}>
+                  {toast.message}
+                </Text>
+              </LinearGradient>
+            </Pressable>
           </Animated.View>
         </View>
       )}
@@ -66,31 +115,48 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
-export const useToast = () => useContext(ToastContext);
+export const useToast = (): ToastContextValue => {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error('useToast must be used inside <ToastProvider>');
+  return ctx;
+};
 
 const styles = StyleSheet.create({
-  overlay: {
+  layer: {
     position: 'absolute',
-    bottom: 40,
-    left: spacing.lg,
-    right: spacing.lg,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     zIndex: 9999,
+    elevation: 50,
+  },
+  shadow: {
+    borderRadius: radius.pill,
+    backgroundColor: '#4F46E5',
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
   },
   toast: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    maxWidth: wp(90),
+    minWidth: wp(50),
+    paddingVertical: spacing.sm + 2,
+    paddingLeft: spacing.sm + 2,
+    paddingRight: spacing.lg,
     borderRadius: radius.pill,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
-  text: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
+  iconWrap: {
+    width: scale(30),
+    height: scale(30),
+    borderRadius: scale(15),
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  message: { flexShrink: 1, color: '#FFFFFF', fontSize: ms(14), fontWeight: '700' },
 });

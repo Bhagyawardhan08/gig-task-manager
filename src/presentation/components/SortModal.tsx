@@ -1,15 +1,35 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing } from '../../core/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ms, scale } from '../../core/responsive';
+import { brandGradient, radius } from '../../core/theme';
 import { SortOption } from '../../domain/types';
 import { useTheme } from '../context/ThemeContext';
+import { BottomSheet } from './BottomSheet';
 
 export const SORT_LABELS: Record<SortOption, string> = {
+  due: 'Due Date (Earliest)',
   newest: 'Newest First',
   oldest: 'Oldest First',
   az: 'Title (A → Z)',
   za: 'Title (Z → A)',
+};
+
+export const SORT_SHORT_LABELS: Record<SortOption, string> = {
+  due: 'Due Earliest',
+  newest: 'Newest',
+  oldest: 'Oldest',
+  az: 'A → Z',
+  za: 'Z → A',
+};
+
+const SORT_ICONS: Record<SortOption, keyof typeof Ionicons.glyphMap> = {
+  due: 'calendar-outline',
+  newest: 'time-outline',
+  oldest: 'hourglass-outline',
+  az: 'arrow-down-outline',
+  za: 'arrow-up-outline',
 };
 
 interface SortModalProps {
@@ -28,85 +48,103 @@ export const SortModal: React.FC<SortModalProps> = ({
   const { colors } = useTheme();
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={() => {}}
-        >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>Sort By</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
+    <BottomSheet visible={visible} title="Sort By" onClose={onClose}>
+      {(Object.keys(SORT_LABELS) as SortOption[]).map((opt) => {
+        const selected = sortBy === opt;
 
-          {(Object.keys(SORT_LABELS) as SortOption[]).map((opt) => {
-            const selected = sortBy === opt;
-            return (
-              <TouchableOpacity
-                key={opt}
-                onPress={() => {
-                  onSelectSort(opt);
-                  onClose();
-                }}
-                activeOpacity={0.7}
+        const content = (
+          <>
+            <View
+              style={[
+                styles.iconWrap,
+                {
+                  backgroundColor: selected ? 'rgba(255,255,255,0.22)' : colors.primaryLight,
+                },
+              ]}
+            >
+              <Ionicons
+                name={SORT_ICONS[opt]}
+                size={ms(16)}
+                color={selected ? '#FFFFFF' : colors.primary}
+              />
+            </View>
+            <Text
+              style={[
+                styles.label,
+                { color: selected ? '#FFFFFF' : colors.textPrimary },
+              ]}
+            >
+              {SORT_LABELS[opt]}
+            </Text>
+            {selected && <Ionicons name="checkmark-circle" size={ms(20)} color="#FFFFFF" />}
+          </>
+        );
+
+        return (
+          <Pressable
+            key={opt}
+            onPress={() => {
+              onSelectSort(opt);
+              onClose();
+            }}
+            style={({ pressed }) => [
+              styles.rowWrap,
+              selected && styles.rowShadow,
+              { transform: [{ scale: pressed ? 0.98 : 1 }] },
+            ]}
+          >
+            {selected ? (
+              <LinearGradient
+                colors={brandGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.row}
+              >
+                {content}
+              </LinearGradient>
+            ) : (
+              <View
                 style={[
-                  styles.radioRow,
-                  { borderColor: selected ? colors.primary : colors.border },
-                  selected && { backgroundColor: colors.primaryLight },
+                  styles.row,
+                  { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.radioLabel,
-                    { color: selected ? colors.primary : colors.textPrimary },
-                  ]}
-                >
-                  {SORT_LABELS[opt]}
-                </Text>
-                <Ionicons
-                  name={selected ? 'radio-button-on' : 'radio-button-off'}
-                  size={20}
-                  color={selected ? colors.primary : colors.textSecondary}
-                />
-              </TouchableOpacity>
-            );
-          })}
-        </Pressable>
-      </Pressable>
-    </Modal>
+                {content}
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </BottomSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+  rowWrap: { borderRadius: radius.md, marginBottom: 8 },
+  rowShadow: {
+    backgroundColor: '#4F46E5',
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  iconWrap: {
+    width: scale(34),
+    height: scale(34),
+    borderRadius: radius.pill,
+    alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.lg,
   },
-  card: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  title: { fontSize: 18, fontWeight: '700' },
-  radioRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 11,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  radioLabel: { fontSize: 14, fontWeight: '600' },
+  label: { flex: 1, fontSize: ms(15), fontWeight: '700' },
 });

@@ -1,23 +1,27 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { ms, scale } from '../../core/responsive';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ms, scale, verticalScale } from '../../core/responsive';
 import { useTheme } from '../context/ThemeContext';
+import { BrandLogo, ScreenGlow } from './BrandLogo';
 
 export const SplashScreenView = () => {
   const { colors } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.primary }]}>
-      <View style={styles.logoCircle}>
-        {/* Agar assets/icon.png ready ho toh Image use kar */}
-        <Image
-          source={require('../../../assets/icon.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-      </View>
-      <Text style={styles.appName}>GigTask</Text>
-      <Text style={styles.tagline}>Organize your daily gigs</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenGlow />
+      <BrandLogo size={scale(104)} glow style={styles.logo} />
+      <Text style={[styles.appName, { color: colors.textPrimary }]}>
+        Gig<Text style={{ color: colors.primary }}>Task</Text>
+      </Text>
+      <Text style={[styles.tagline, { color: colors.textSecondary }]}>
+        Organize your daily gigs
+      </Text>
+      <ActivityIndicator
+        size="small"
+        color={colors.primary}
+        style={{ marginTop: verticalScale(32) }}
+      />
     </View>
   );
 };
@@ -28,34 +32,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoCircle: {
-    width: scale(96),
-    height: scale(96),
-    borderRadius: scale(24),
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: scale(16),
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
-  },
-  logo: {
-    width: scale(64),
-    height: scale(64),
-    borderRadius: scale(14),
-  },
+  logo: { marginBottom: scale(18) },
   appName: {
-    fontSize: ms(28),
+    fontSize: ms(32),
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
+    letterSpacing: -0.5,
   },
   tagline: {
-    fontSize: ms(13),
-    color: 'rgba(255,255,255,0.85)',
+    fontSize: ms(14),
     marginTop: 4,
+    fontWeight: '500',
   },
 });

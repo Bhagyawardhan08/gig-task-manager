@@ -1,8 +1,11 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing } from '../../core/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ms, scale } from '../../core/responsive';
+import { brandGradient, radius, spacing } from '../../core/theme';
 import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from './BrandLogo';
 
 interface HomeHeaderProps {
   displayName?: string | null;
@@ -18,6 +21,9 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
   onLogout,
 }) => {
   const { colors, isDark, toggleTheme } = useTheme();
+  const progress = totalCount > 0 ? completedCount / totalCount : 0;
+  const pct = Math.round(progress * 100);
+  const firstName = (displayName || 'Worker').trim().split(' ')[0];
 
   return (
     <View
@@ -26,39 +32,65 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
         { backgroundColor: colors.surface, borderBottomColor: colors.border },
       ]}
     >
-      <View style={styles.brandRow}>
-        <View style={[styles.logoBox, { backgroundColor: colors.primaryLight }]}>
-          <Ionicons name="briefcase" size={20} color={colors.primary} />
+      <View style={styles.topRow}>
+        <View style={styles.brandRow}>
+          <BrandLogo size={scale(44)} />
+          <View style={styles.textCol}>
+            <Text style={[styles.greeting, { color: colors.textPrimary }]} numberOfLines={1}>
+              Hi, {firstName}
+            </Text>
+            <Text style={[styles.stats, { color: colors.textSecondary }]}>
+              {completedCount} of {totalCount} tasks completed
+            </Text>
+          </View>
         </View>
-        <View>
-          <Text style={[styles.greeting, { color: colors.textPrimary }]}>
-            Hi, {displayName || 'Worker'}
-          </Text>
-          <Text style={[styles.stats, { color: colors.textSecondary }]}>
-            {completedCount} of {totalCount} tasks completed
-          </Text>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={toggleTheme}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.headerBtn,
+              {
+                backgroundColor: colors.surfaceMuted,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              },
+            ]}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={ms(20)}
+              color={colors.textPrimary}
+            />
+          </Pressable>
+          <Pressable
+            onPress={onLogout}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.headerBtn,
+              {
+                backgroundColor: colors.errorLight,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              },
+            ]}
+          >
+            <Ionicons name="log-out-outline" size={ms(20)} color={colors.error} />
+          </Pressable>
         </View>
       </View>
 
-      <View style={styles.headerActions}>
-        <TouchableOpacity
-          onPress={toggleTheme}
-          style={[styles.headerBtn, { backgroundColor: colors.surfaceMuted }]}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={isDark ? 'sunny-outline' : 'moon-outline'}
-            size={20}
-            color={colors.textPrimary}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={onLogout}
-          style={[styles.headerBtn, { backgroundColor: colors.errorLight }]}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="log-out-outline" size={20} color={colors.error} />
-        </TouchableOpacity>
+      <View style={styles.progressRow}>
+        <View style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
+          {pct > 0 && (
+            <LinearGradient
+              colors={brandGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[styles.fill, { width: `${pct}%` as `${number}%` }]}
+            />
+          )}
+        </View>
+        <Text style={[styles.pct, { color: colors.textSecondary }]}>{pct}%</Text>
       </View>
     </View>
   );
@@ -66,29 +98,35 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
 
 const styles = StyleSheet.create({
   header: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+  },
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logoBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  greeting: { fontSize: 19, fontWeight: '700' },
-  stats: { fontSize: 12, marginTop: 1 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 8 },
+  textCol: { flexShrink: 1 },
+  greeting: { fontSize: ms(17), fontWeight: '800' },
+  stats: { fontSize: ms(12), marginTop: 1, fontWeight: '500' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.sm,
+    width: scale(40),
+    height: scale(40),
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: spacing.md,
+  },
+  track: { flex: 1, height: ms(6), borderRadius: radius.pill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.pill },
+  pct: { fontSize: ms(11), fontWeight: '700', minWidth: scale(30), textAlign: 'right' },
 });

@@ -3,19 +3,21 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useDispatch, useSelector } from 'react-redux';
-import { spacing } from '../../core/theme';
+import { ms, scale } from '../../core/responsive';
+import { brandGradient, spacing } from '../../core/theme';
 import { SortOption, Task } from '../../domain/types';
 import { FilterModal } from '../components/FilterModal';
 import { HomeHeader } from '../components/HomeHeader';
-import { SORT_LABELS, SortModal } from '../components/SortModal';
+import { SORT_SHORT_LABELS, SortModal } from '../components/SortModal';
 import { TaskCard } from '../components/TaskCard';
 import { TaskToolbar } from '../components/TaskToolbar';
 import { useTheme } from '../context/ThemeContext';
@@ -40,7 +42,8 @@ export const HomeScreen = ({ navigation }: any) => {
   const { colors } = useTheme();
   const { showToast } = useToast();
 
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [sortBy, setSortBy] = useState<SortOption>('due');
+  const [searchQuery, setSearchQuery] = useState('');
   const [filterVisible, setFilterVisible] = useState(false);
   const [sortVisible, setSortVisible] = useState(false);
 
@@ -49,6 +52,8 @@ export const HomeScreen = ({ navigation }: any) => {
   }, [dispatch, user?.uid]);
 
   const filteredAndSortedTasks = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
     const filtered = items.filter((task) => {
       const matchesStatus =
         statusFilter === 'all'
@@ -58,16 +63,22 @@ export const HomeScreen = ({ navigation }: any) => {
           : !task.isCompleted;
       const matchesPriority =
         priorityFilter === 'all' ? true : task.priority === priorityFilter;
-      return matchesStatus && matchesPriority;
+      const matchesSearch =
+        !query ||
+        task.title.toLowerCase().includes(query) ||
+        (task.description && task.description.toLowerCase().includes(query));
+
+      return matchesStatus && matchesPriority && matchesSearch;
     });
 
     return [...filtered].sort((a, b) => {
+      if (sortBy === 'due') return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
       if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       if (sortBy === 'az') return a.title.localeCompare(b.title);
       return b.title.localeCompare(a.title);
     });
-  }, [items, statusFilter, priorityFilter, sortBy]);
+  }, [items, statusFilter, priorityFilter, sortBy, searchQuery]);
 
   const completedCount = items.filter((t) => t.isCompleted).length;
   const hasActiveFilter = statusFilter !== 'all' || priorityFilter !== 'all';
@@ -117,8 +128,10 @@ export const HomeScreen = ({ navigation }: any) => {
 
         <TaskToolbar
           taskCount={filteredAndSortedTasks.length}
-          sortLabel={SORT_LABELS[sortBy]}
+          sortLabel={SORT_SHORT_LABELS[sortBy]}
           hasActiveFilter={hasActiveFilter}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           onOpenFilter={() => setFilterVisible(true)}
           onOpenSort={() => setSortVisible(true)}
         />
@@ -132,6 +145,7 @@ export const HomeScreen = ({ navigation }: any) => {
             data={filteredAndSortedTasks}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => (
               <TaskCard
                 task={item}
@@ -142,10 +156,18 @@ export const HomeScreen = ({ navigation }: any) => {
             )}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <Ionicons name="clipboard-outline" size={48} color={colors.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No tasks found</Text>
+                <Ionicons
+                  name={searchQuery.trim() ? 'search-outline' : 'clipboard-outline'}
+                  size={ms(48)}
+                  color={colors.textSecondary}
+                />
+                <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
+                  No tasks found
+                </Text>
                 <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-                  {hasActiveFilter
+                  {searchQuery.trim()
+                    ? `No matches for "${searchQuery.trim()}". Try another keyword.`
+                    : hasActiveFilter
                     ? 'Try resetting your filters to see all tasks.'
                     : 'Tap the + button below to add your first task.'}
                 </Text>
@@ -154,13 +176,22 @@ export const HomeScreen = ({ navigation }: any) => {
           />
         )}
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.fab, { backgroundColor: colors.primary }]}
+        <Pressable
           onPress={() => navigation.navigate('TaskForm')}
+          style={({ pressed }) => [
+            styles.fabWrap,
+            { transform: [{ scale: pressed ? 0.94 : 1 }] },
+          ]}
         >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
+          <LinearGradient
+            colors={brandGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.fab}
+          >
+            <Ionicons name="add" size={ms(28)} color="#FFFFFF" />
+          </LinearGradient>
+        </Pressable>
 
         <FilterModal
           visible={filterVisible}
@@ -192,21 +223,24 @@ const styles = StyleSheet.create({
   listContent: { padding: spacing.lg, paddingBottom: 96 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyBox: { alignItems: 'center', marginTop: 80, paddingHorizontal: spacing.xl },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 12 },
-  emptySubtitle: { fontSize: 14, textAlign: 'center', marginTop: 6 },
-  fab: {
+  emptyTitle: { fontSize: ms(18), fontWeight: '700', marginTop: 12 },
+  emptySubtitle: { fontSize: ms(14), textAlign: 'center', marginTop: 6 },
+  fabWrap: {
     position: 'absolute',
     right: spacing.lg,
     bottom: spacing.xl,
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    borderRadius: scale(16),
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  fab: {
+    width: scale(56),
+    height: scale(56),
+    borderRadius: scale(16),
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
 });

@@ -1,9 +1,13 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing } from '../../core/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ms } from '../../core/responsive';
+import { brandGradient, radius, spacing } from '../../core/theme';
 import { PriorityFilter, StatusFilter } from '../../domain/types';
 import { useTheme } from '../context/ThemeContext';
+import { BottomSheet } from './BottomSheet';
+import { GradientButton } from './GradientButton';
 
 interface FilterModalProps {
   visible: boolean;
@@ -14,6 +18,53 @@ interface FilterModalProps {
   onReset: () => void;
   onClose: () => void;
 }
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+interface ChipProps {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  icon: IconName;
+  iconColor: string;
+}
+
+const Chip: React.FC<ChipProps> = ({ label, selected, onPress, icon, iconColor }) => {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.chipWrap,
+        selected && styles.chipShadow,
+        { transform: [{ scale: pressed ? 0.96 : 1 }] },
+      ]}
+    >
+      {selected ? (
+        <LinearGradient
+          colors={brandGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.chip}
+        >
+          <Ionicons name={icon} size={ms(16)} color="#FFFFFF" />
+          <Text style={[styles.chipText, { color: '#FFFFFF' }]}>{label}</Text>
+        </LinearGradient>
+      ) : (
+        <View
+          style={[
+            styles.chip,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name={icon} size={ms(16)} color={iconColor} />
+          <Text style={[styles.chipText, { color: colors.textPrimary }]}>{label}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+};
 
 export const FilterModal: React.FC<FilterModalProps> = ({
   visible,
@@ -26,154 +77,104 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 }) => {
   const { colors } = useTheme();
 
-  const renderRadioRow = (
-    label: string,
-    selected: boolean,
-    onPress: () => void,
-    icon?: keyof typeof Ionicons.glyphMap,
-    iconColor?: string
-  ) => (
-    <TouchableOpacity
-      key={label}
-      onPress={onPress}
-      activeOpacity={0.7}
-      style={[
-        styles.radioRow,
-        { borderColor: selected ? colors.primary : colors.border },
-        selected && { backgroundColor: colors.primaryLight },
-      ]}
-    >
-      <View style={styles.radioLeft}>
-        {icon && <Ionicons name={icon} size={18} color={iconColor || colors.textSecondary} />}
-        <Text
-          style={[
-            styles.radioLabel,
-            { color: selected ? colors.primary : colors.textPrimary },
-          ]}
-        >
-          {label}
-        </Text>
-      </View>
-      <Ionicons
-        name={selected ? 'radio-button-on' : 'radio-button-off'}
-        size={20}
-        color={selected ? colors.primary : colors.textSecondary}
-      />
-    </TouchableOpacity>
-  );
+  const statusOptions: { value: StatusFilter; label: string; icon: IconName; color: string }[] = [
+    { value: 'all', label: 'All Tasks', icon: 'layers-outline', color: colors.primary },
+    { value: 'incomplete', label: 'Pending', icon: 'time-outline', color: colors.warning },
+    { value: 'completed', label: 'Completed', icon: 'checkmark-circle', color: colors.success },
+  ];
+
+  const priorityOptions: { value: PriorityFilter; label: string; icon: IconName; color: string }[] = [
+    { value: 'all', label: 'All', icon: 'layers-outline', color: colors.primary },
+    { value: 'high', label: 'High', icon: 'flame', color: colors.error },
+    { value: 'medium', label: 'Medium', icon: 'remove-circle', color: colors.warning },
+    { value: 'low', label: 'Low', icon: 'arrow-down-circle', color: colors.success },
+  ];
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <BottomSheet visible={visible} title="Filter Tasks" onClose={onClose}>
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>STATUS</Text>
+      <View style={styles.chipRow}>
+        {statusOptions.map((o) => (
+          <Chip
+            key={o.value}
+            label={o.label}
+            icon={o.icon}
+            iconColor={o.color}
+            selected={statusFilter === o.value}
+            onPress={() => onSelectStatus(o.value)}
+          />
+        ))}
+      </View>
+
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: spacing.md }]}>
+        PRIORITY
+      </Text>
+      <View style={styles.chipRow}>
+        {priorityOptions.map((o) => (
+          <Chip
+            key={o.value}
+            label={o.label}
+            icon={o.icon}
+            iconColor={o.color}
+            selected={priorityFilter === o.value}
+            onPress={() => onSelectPriority(o.value)}
+          />
+        ))}
+      </View>
+
+      <View style={styles.footer}>
         <Pressable
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={() => {}}
+          onPress={onReset}
+          style={({ pressed }) => [
+            styles.resetBtn,
+            { borderColor: colors.border, transform: [{ scale: pressed ? 0.96 : 1 }] },
+          ]}
         >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>Filter Tasks</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>STATUS</Text>
-          {(['all', 'incomplete', 'completed'] as StatusFilter[]).map((s) =>
-            renderRadioRow(
-              s === 'all' ? 'All Tasks' : s === 'incomplete' ? 'Pending' : 'Completed',
-              statusFilter === s,
-              () => onSelectStatus(s)
-            )
-          )}
-
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: spacing.md }]}>
-            PRIORITY
-          </Text>
-          {(['all', 'high', 'medium', 'low'] as PriorityFilter[]).map((p) => {
-            const iconMap: Record<PriorityFilter, keyof typeof Ionicons.glyphMap> = {
-              all: 'layers-outline',
-              high: 'flame',
-              medium: 'remove-circle',
-              low: 'arrow-down-circle',
-            };
-            const colorMap: Record<PriorityFilter, string> = {
-              all: colors.textSecondary,
-              high: colors.error,
-              medium: colors.warning,
-              low: colors.success,
-            };
-            return renderRadioRow(
-              p === 'all' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1),
-              priorityFilter === p,
-              () => onSelectPriority(p),
-              iconMap[p],
-              colorMap[p]
-            );
-          })}
-
-          <View style={styles.footer}>
-            <TouchableOpacity
-              onPress={onReset}
-              style={[styles.secondaryBtn, { borderColor: colors.border }]}
-            >
-              <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Reset</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Apply</Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={[styles.resetText, { color: colors.textSecondary }]}>Reset</Text>
         </Pressable>
-      </Pressable>
-    </Modal>
+        <GradientButton label="Apply" onPress={onClose} height={ms(48)} style={styles.applyBtn} />
+      </View>
+    </BottomSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
+  sectionLabel: {
+    fontSize: ms(11),
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: spacing.sm + 2,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipWrap: { borderRadius: radius.pill },
+  chipShadow: {
+    backgroundColor: '#4F46E5',
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  chipText: { fontSize: ms(13), fontWeight: '700' },
+  footer: { flexDirection: 'row', gap: 12, marginTop: spacing.lg },
+  resetBtn: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    height: ms(48),
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.lg,
   },
-  card: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  title: { fontSize: 18, fontWeight: '700' },
-  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, marginBottom: 8 },
-  radioRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 11,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  radioLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  radioLabel: { fontSize: 14, fontWeight: '600' },
-  footer: { flexDirection: 'row', gap: 10, marginTop: spacing.md },
-  secondaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  primaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-  },
+  resetText: { fontSize: ms(15), fontWeight: '700' },
+  applyBtn: { flex: 1 },
 });

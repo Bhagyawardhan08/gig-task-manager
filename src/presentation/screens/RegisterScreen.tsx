@@ -1,141 +1,138 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
-import { radius, spacing } from '../../core/theme';
+import { ms, scale, verticalScale } from '../../core/responsive';
+import { getCardShadow, radius, spacing } from '../../core/theme';
+import { BrandLogo, ScreenGlow } from '../components/BrandLogo';
+import { ErrorBanner, FormInput, FormInputRef } from '../components/FormInput';
+import { GradientButton } from '../components/GradientButton';
+import { useTheme } from '../context/ThemeContext';
 import { clearAuthError, registerUser } from '../store/authSlice';
 import { AppDispatch, RootState } from '../store/store';
-import { useTheme } from '../context/ThemeContext';
-import { useToast } from '../context/ToastContext';
 
 export const RegisterScreen = ({ navigation }: any) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [hidePassword, setHidePassword] = useState(true);
+  const [localError, setLocalError] = useState('');
+  const emailRef = useRef<FormInputRef>(null);
+  const passwordRef = useRef<FormInputRef>(null);
 
   const dispatch = useDispatch<AppDispatch>();
-  const { loading } = useSelector((state: RootState) => state.auth);
-  const { colors } = useTheme();
-  const { showToast } = useToast();
+  const { loading, error } = useSelector((state: RootState) => state.auth);
+  const { colors, isDark } = useTheme();
 
-  const handleRegister = async () => {
+  const handleRegister = () => {
+    setLocalError('');
     dispatch(clearAuthError());
 
-    if (!name.trim() || !email.trim() || password.length < 6) {
-      showToast('Enter name, valid email & 6+ char password.', 'error');
+    if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || password.length < 6) {
+      setLocalError('Enter your name, a valid email, and a 6+ character password.');
       return;
     }
 
-    try {
-      await dispatch(registerUser({ name, email, password })).unwrap();
-      showToast('Account created! Welcome to GigTask.', 'success');
-    } catch (err: any) {
-      showToast(typeof err === 'string' ? err : 'Registration failed', 'error');
-    }
+    dispatch(registerUser({ name, email, password }));
   };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <ScreenGlow />
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={[styles.logoBox, { backgroundColor: colors.primaryLight }]}>
-              <Ionicons name="person-add" size={26} color={colors.primary} />
-            </View>
-            <Text style={[styles.brand, { color: colors.textPrimary }]}>Create Account</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Start organizing your tasks today
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.hero}>
+            <BrandLogo size={scale(72)} glow style={styles.logo} />
+            <Text style={[styles.appName, { color: colors.textPrimary }]}>
+              Gig<Text style={{ color: colors.primary }}>Task</Text>
             </Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Create Account</Text>
+            <Text style={[styles.tagline, { color: colors.textSecondary }]}>
+              Start organizing your gigs today
+            </Text>
+          </View>
 
-            <Text style={[styles.label, { color: colors.textPrimary }]}>Full Name</Text>
-            <TextInput
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+              getCardShadow(isDark),
+            ]}
+          >
+            <FormInput
+              label="Full Name"
+              icon="person-outline"
               value={name}
               onChangeText={setName}
-              placeholder="Rahul Sharma"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
-              ]}
+              placeholder="Your name"
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => emailRef.current?.focus()}
             />
 
-            <Text style={[styles.label, { color: colors.textPrimary }]}>Email</Text>
-            <TextInput
+            <FormInput
+              ref={emailRef}
+              label="Email"
+              icon="mail-outline"
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor={colors.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"
-              style={[
-                styles.input,
-                { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary },
-              ]}
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
 
-            <Text style={[styles.label, { color: colors.textPrimary }]}>Password</Text>
-            <View
-              style={[
-                styles.passwordWrap,
-                { backgroundColor: colors.background, borderColor: colors.border },
-              ]}
-            >
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Min 6 characters"
-                placeholderTextColor={colors.textSecondary}
-                secureTextEntry={hidePassword}
-                style={[styles.passwordInput, { color: colors.textPrimary }]}
-              />
-              <TouchableOpacity onPress={() => setHidePassword(!hidePassword)} style={styles.eyeBtn}>
-                <Ionicons
-                  name={hidePassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
+            <FormInput
+              ref={passwordRef}
+              label="Password"
+              icon="lock-closed-outline"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 6 characters"
+              secureTextEntry
+              returnKeyType="done"
+              onSubmitEditing={handleRegister}
+            />
 
-            <TouchableOpacity
+            {!!(localError || error) && <ErrorBanner message={(localError || error) as string} />}
+
+            <GradientButton
+              label="Register"
+              icon="person-add-outline"
               onPress={handleRegister}
-              disabled={loading}
-              activeOpacity={0.85}
-              style={[styles.button, { backgroundColor: colors.primary }, loading && styles.disabled]}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>Register</Text>
-              )}
-            </TouchableOpacity>
+              loading={loading}
+            />
+          </View>
 
-            <View style={styles.footer}>
-              <Text style={{ color: colors.textSecondary }}>Already have an account? </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  dispatch(clearAuthError());
-                  navigation.goBack();
-                }}
-              >
-                <Text style={[styles.link, { color: colors.primary }]}>Login</Text>
-              </TouchableOpacity>
-            </View>
+          <View style={styles.footer}>
+            <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+              Already have an account?{' '}
+            </Text>
+            <Pressable
+              onPress={() => {
+                dispatch(clearAuthError());
+                navigation.goBack();
+              }}
+              hitSlop={10}
+              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>Login</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -146,54 +143,30 @@ export const RegisterScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  container: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  hero: {
+    alignItems: 'center',
+    marginBottom: verticalScale(22),
+  },
+  logo: { marginBottom: scale(12) },
+  appName: { fontSize: ms(30), fontWeight: '800', letterSpacing: -0.5 },
+  title: { fontSize: ms(16), fontWeight: '700', marginTop: 6 },
+  tagline: { fontSize: ms(14), marginTop: 4, fontWeight: '500' },
   card: {
-    borderRadius: radius.lg,
-    padding: spacing.xl,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
     borderWidth: 1,
   },
-  logoBox: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  brand: { fontSize: 26, fontWeight: '800', textAlign: 'center' },
-  subtitle: { fontSize: 14, textAlign: 'center', marginTop: 4, marginBottom: spacing.xl },
-  label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 15,
-    marginBottom: spacing.md,
-  },
-  passwordWrap: {
+  footer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    marginBottom: spacing.lg,
-  },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 15,
-  },
-  eyeBtn: { paddingHorizontal: 12 },
-  button: {
-    borderRadius: radius.sm,
-    paddingVertical: 14,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: spacing.lg,
   },
-  disabled: { opacity: 0.7 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.lg },
-  link: { fontWeight: '700' },
+  footerText: { fontSize: ms(14) },
+  link: { fontWeight: '700', fontSize: ms(14) },
 });

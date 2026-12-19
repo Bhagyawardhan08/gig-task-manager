@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { getAuthErrorMessage } from '../../core/authErrors';
 import { UserProfile } from '../../domain/types';
 import {
   loginWithEmail,
@@ -27,7 +28,7 @@ export const registerUser = createAsyncThunk(
     try {
       return await registerWithEmail(name, email, password);
     } catch (err: any) {
-      return rejectWithValue(err?.message || 'Registration failed');
+      return rejectWithValue(getAuthErrorMessage(err, 'Registration failed. Please try again.'));
     }
   }
 );
@@ -38,7 +39,7 @@ export const loginUser = createAsyncThunk(
     try {
       return await loginWithEmail(email, password);
     } catch (err: any) {
-      return rejectWithValue(err?.message || 'Invalid email or password');
+      return rejectWithValue(getAuthErrorMessage(err, 'Incorrect email or password.'));
     }
   }
 );

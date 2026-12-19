@@ -1,23 +1,34 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
-import { radius, spacing } from '../../core/theme';
+import { ms, scale } from '../../core/responsive';
+import { getCardShadow, radius, spacing } from '../../core/theme';
 import { Priority, Task } from '../../domain/types';
-import { AppDispatch, RootState } from '../store/store';
-import { addTask, editTask } from '../store/tasksSlice';
+import { BottomSheet } from '../components/BottomSheet';
+import { BrandLogo, ScreenGlow } from '../components/BrandLogo';
+import { FormInput } from '../components/FormInput';
+import { GradientButton } from '../components/GradientButton';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { AppDispatch, RootState } from '../store/store';
+import { addTask, editTask } from '../store/tasksSlice';
+
+const PRIORITY_ICONS: Record<Priority, keyof typeof Ionicons.glyphMap> = {
+  high: 'flame',
+  medium: 'remove-circle',
+  low: 'arrow-down-circle',
+};
 
 export const TaskFormScreen = ({ navigation, route }: any) => {
   const existingTask: Task | undefined = route.params?.task;
@@ -32,7 +43,7 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
 
   const dispatch = useDispatch<AppDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
-  const { colors, priorityColors } = useTheme();
+  const { colors, priorityColors, isDark } = useTheme();
   const { showToast } = useToast();
 
   const handleSave = async () => {
@@ -69,176 +80,241 @@ export const TaskFormScreen = ({ navigation, route }: any) => {
         showToast('Task created!', 'success');
       }
       navigation.goBack();
-    } catch (err: any) {
-      showToast(typeof err === 'string' ? err : 'Could not save task.', 'error');
+    } catch {
+      showToast('Could not save task.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  const formattedDate = dueDate.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const cardStyle = [
+    styles.card,
+    { backgroundColor: colors.surface, borderColor: colors.border },
+    getCardShadow(isDark),
+  ];
+
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Task Title</Text>
-      <TextInput
-        value={title}
-        onChangeText={setTitle}
-        placeholder="e.g., Deliver order at Baner"
-        placeholderTextColor={colors.textSecondary}
-        style={[
-          styles.input,
-          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary },
-        ]}
-      />
+    <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]} edges={['top']}>
+      <ScreenGlow />
 
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Description (optional)</Text>
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        placeholder="Add any notes or details..."
-        placeholderTextColor={colors.textSecondary}
-        multiline
-        numberOfLines={3}
-        textAlignVertical="top"
-        style={[
-          styles.input,
-          styles.textArea,
-          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary },
-        ]}
-      />
-
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Priority</Text>
-      <View style={styles.priorityRow}>
-        {(['low', 'medium', 'high'] as Priority[]).map((level) => {
-          const pStyle = priorityColors[level];
-          const isActive = priority === level;
-          return (
-            <TouchableOpacity
-              key={level}
-              onPress={() => setPriority(level)}
-              activeOpacity={0.75}
-              style={[
-                styles.priorityBtn,
-                {
-                  backgroundColor: isActive ? pStyle.bg : colors.surface,
-                  borderColor: isActive ? pStyle.text : colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.priorityText,
-                  { color: isActive ? pStyle.text : colors.textSecondary },
-                ]}
-              >
-                {pStyle.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              transform: [{ scale: pressed ? 0.94 : 1 }],
+            },
+          ]}
+        >
+          <Ionicons name="arrow-back" size={ms(20)} color={colors.textPrimary} />
+        </Pressable>
+        <Text style={[styles.brand, { color: colors.textPrimary }]}>
+          Gig<Text style={{ color: colors.primary }}>Task</Text>
+        </Text>
+        <View style={styles.topSpacer} />
       </View>
 
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Due Date</Text>
-      <TouchableOpacity
-        style={[
-          styles.dateBox,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-        onPress={() => setShowPicker(true)}
-        activeOpacity={0.75}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Ionicons name="calendar-outline" size={18} color={colors.primary} />
-        <Text style={[styles.dateText, { color: colors.textPrimary }]}>
-          {dueDate.toLocaleDateString('en-IN', {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          })}
-        </Text>
-      </TouchableOpacity>
+        <View style={styles.banner}>
+          <BrandLogo size={scale(46)} glow />
+          <View style={styles.bannerText}>
+            <Text style={[styles.bannerTitle, { color: colors.textPrimary }]}>
+              {existingTask ? 'Edit Task' : 'New Task'}
+            </Text>
+            <Text style={[styles.bannerSub, { color: colors.textSecondary }]}>
+              {existingTask ? 'Update the details below' : 'Plan your next gig'}
+            </Text>
+          </View>
+        </View>
 
-      {showPicker && (
+        <View style={cardStyle}>
+          <FormInput
+            label="Task Title"
+            icon="document-text-outline"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g., Deliver package to Baner"
+            returnKeyType="next"
+          />
+
+          <Text style={[styles.label, { color: colors.textPrimary }]}>Due Date</Text>
+          <Pressable
+            onPress={() => setShowPicker(true)}
+            style={({ pressed }) => [
+              styles.dateRow,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+                transform: [{ scale: pressed ? 0.98 : 1 }],
+              },
+            ]}
+          >
+            <Ionicons name="calendar-outline" size={ms(18)} color={colors.primary} />
+            <Text style={[styles.dateText, { color: colors.textPrimary }]}>{formattedDate}</Text>
+            <Ionicons name="chevron-down" size={ms(16)} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+
+        <View style={cardStyle}>
+          <Text style={[styles.label, { color: colors.textPrimary }]}>Priority</Text>
+          <View style={styles.priorityRow}>
+            {(['low', 'medium', 'high'] as Priority[]).map((level) => {
+              const pStyle = priorityColors[level];
+              const isActive = priority === level;
+              return (
+                <Pressable
+                  key={level}
+                  onPress={() => setPriority(level)}
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.priorityBtn,
+                    {
+                      backgroundColor: isActive ? pStyle.bg : colors.surfaceMuted,
+                      borderColor: isActive ? pStyle.text : 'transparent',
+                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={PRIORITY_ICONS[level]}
+                    size={ms(18)}
+                    color={isActive ? pStyle.text : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.priorityText,
+                      { color: isActive ? pStyle.text : colors.textSecondary },
+                    ]}
+                  >
+                    {pStyle.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={cardStyle}>
+          <FormInput
+            label="Note (Optional)"
+            icon="reader-outline"
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Add details, contact, or delivery notes..."
+            multiline
+          />
+        </View>
+
+        <GradientButton
+          label={existingTask ? 'Update Task' : 'Confirm Task'}
+          icon="checkmark-circle-outline"
+          onPress={handleSave}
+          loading={saving}
+          style={styles.saveBtn}
+        />
+      </ScrollView>
+
+      {Platform.OS === 'android' && showPicker && (
         <DateTimePicker
           value={dueDate}
           mode="date"
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          onChange={(_, selectedDate) => {
-            setShowPicker(Platform.OS === 'ios');
-            if (selectedDate) setDueDate(selectedDate);
+          display="default"
+          onChange={(event, selectedDate) => {
+            setShowPicker(false);
+            if (event.type === 'set' && selectedDate) setDueDate(selectedDate);
           }}
         />
       )}
 
-      <TouchableOpacity
-        onPress={handleSave}
-        disabled={saving}
-        activeOpacity={0.85}
-        style={[
-          styles.saveBtn,
-          { backgroundColor: colors.primary },
-          saving && styles.disabled,
-        ]}
-      >
-        {saving ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.saveBtnText}>
-            {existingTask ? 'Update Task' : 'Create Task'}
-          </Text>
-        )}
-      </TouchableOpacity>
-    </ScrollView>
+      {Platform.OS === 'ios' && (
+        <BottomSheet visible={showPicker} title="Select Due Date" onClose={() => setShowPicker(false)}>
+          <DateTimePicker
+            value={dueDate}
+            mode="date"
+            display="spinner"
+            themeVariant={isDark ? 'dark' : 'light'}
+            textColor={colors.textPrimary}
+            onChange={(_, selectedDate) => {
+              if (selectedDate) setDueDate(selectedDate);
+            }}
+          />
+          <GradientButton label="Done" onPress={() => setShowPicker(false)} />
+        </BottomSheet>
+      )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.lg },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 6, marginTop: spacing.xs },
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 15,
-    marginBottom: spacing.md,
-  },
-  textArea: {
-    minHeight: 92,
-  },
-  priorityRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: spacing.lg,
-  },
-  priorityBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  priorityText: { fontSize: 14, fontWeight: '600' },
-  dateBox: {
+  flex: { flex: 1 },
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    marginBottom: spacing.xl,
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
-  dateText: { fontSize: 15, fontWeight: '500' },
-  saveBtn: {
-    borderRadius: radius.sm,
-    paddingVertical: 14,
+  backBtn: {
+    width: scale(40),
+    height: scale(40),
+    borderRadius: scale(20),
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabled: { opacity: 0.7 },
-  saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  brand: { fontSize: ms(20), fontWeight: '800', letterSpacing: -0.4 },
+  topSpacer: { width: scale(40) },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl * 2 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: spacing.xs },
+  bannerText: { flexShrink: 1 },
+  bannerTitle: { fontSize: ms(22), fontWeight: '800', letterSpacing: -0.3 },
+  bannerSub: { fontSize: ms(13), fontWeight: '500', marginTop: 1 },
+  card: {
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    paddingBottom: 0,
+    borderWidth: 1,
+  },
+  label: { fontSize: ms(13), fontWeight: '600', marginBottom: 6 },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: scale(50),
+    marginBottom: spacing.md,
+  },
+  dateText: { flex: 1, fontSize: ms(15), fontWeight: '600' },
+  priorityRow: { flexDirection: 'row', gap: 8, marginBottom: spacing.md },
+  priorityBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: ms(12),
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+  },
+  priorityText: { fontSize: ms(13), fontWeight: '700' },
+  saveBtn: { marginTop: spacing.sm },
 });

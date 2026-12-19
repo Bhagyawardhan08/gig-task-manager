@@ -1,7 +1,7 @@
 export type Priority = 'low' | 'medium' | 'high';
 export type StatusFilter = 'all' | 'completed' | 'incomplete';
 export type PriorityFilter = 'all' | Priority;
-export type SortOption = 'newest' | 'oldest' | 'az' | 'za';
+export type SortOption = 'due' | 'newest' | 'oldest' | 'az' | 'za';
 
 export interface Task {
   id: string;
