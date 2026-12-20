@@ -29,9 +29,7 @@ A modern, cross-platform task management app built with **React Native**, **Expo
 
 ## Architecture & State Management
 
-The project follows **Clean Architecture** divided into `core`, `data`, `domain`, and `presentation` layers.
-
-> **Note on State Management:** Since BLoC/Riverpod mentioned in the assignment brief are Flutter-specific libraries, I implemented **Redux Toolkit** (`authSlice` and `tasksSlice`) as the React Native equivalent for scalable, predictable state management.
+The project follows **Clean Architecture** divided into `core`, `data`, `domain`, and `presentation` layers, using **Redux Toolkit** (`authSlice` and `tasksSlice`) for scalable, predictable state management across screens.
 
 ```text
 src/
@@ -58,7 +56,7 @@ src/
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/Bhagyawardhan08/gig-task-manager.git
+   git clone [https://github.com/Bhagyawardhan08/gig-task-manager.git](https://github.com/Bhagyawardhan08/gig-task-manager.git)
    cd gig-task-manager
    ```
 
@@ -81,6 +79,7 @@ src/
    ```
 
 4. **Start the app**
+
    ```bash
    npx expo start -c
    ```
@@ -89,4 +88,4 @@ src/
 
 You can download and install the latest optimized Android APK directly from here:
 
-- **Download GigTask APK:** [Download APK]([https://drive.google.com/file/d/1PUfoGAXEITJ8HGJ1uNIf-4eGewBgSxUG/view?usp=drive_link])
+- **Download GigTask APK:** [Download APK](https://drive.google.com/file/d/1PUfoGAXEITJ8HGJ1uNIf-4eGewBgSxUG/view?usp=drive_link)
